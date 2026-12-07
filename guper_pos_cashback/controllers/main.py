@@ -57,7 +57,10 @@ class GuperPosController(http.Controller):
         config = request.env['pos.config'].browse(int(config_id))
         partner = (request.env['res.partner'].browse(int(partner_id))
                    if partner_id else request.env['res.partner'])
-        client = partner._guper_client_dict() if partner else None
+        id_field = request.env['ir.config_parameter'].sudo().get_param(
+            'guper.client_id_field', 'phone')
+        client = (partner._guper_client_dict(id_field)
+                  if partner else None)
         missing_id = bool(partner) and client is None
 
         quote = self._client().reward_by_order(
@@ -97,7 +100,7 @@ class GuperPosController(http.Controller):
             'balance_total': balance_total,
             'accumulating': accumulating,
             'is_anonymous': not bool(partner),
-            'missing_id_field': 'phone' if missing_id else False,
+            'missing_id_field': id_field if missing_id else False,
             'pin_threshold': config.guper_pin_threshold or 0,
         }
 
