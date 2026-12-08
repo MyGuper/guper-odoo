@@ -97,6 +97,16 @@ class GuperClient(models.AbstractModel):
         return r.json()
 
     # -------------------------------------------------------------- endpoints
+    def order_id(self, raw):
+        """Id do pedido para o Guper = prefixo do banco + pos_reference.
+        O prefixo database.uuid[:8] evita colisao entre builds/bancos: cada
+        build do Odoo.sh gera um banco novo com sequencia reiniciada, e o mesmo
+        pos_reference (ex.: 'Order 00001-001-0001') apareceria em builds distintos
+        da mesma org Guper causando 409. Estavel para o mesmo pedido -> estornos
+        continuam encontrando pelo mesmo id."""
+        dbid = (self._icp().get_param('database.uuid') or '')[:8]
+        return "%s-%s" % (dbid, raw) if dbid else raw
+
     def reward_by_order(self, *, store_id, interface, items, client=None,
                         checkout_id=None, attendants=None):
         """Fase 1 - cotacao. Modo privado (com token) retorna customerId,
@@ -109,7 +119,7 @@ class GuperClient(models.AbstractModel):
         if client is not None:
             body['client'] = client
         if checkout_id:
-            body['checkoutId'] = checkout_id
+            body['checkoutId'] = self.order_id(checkout_id)
         if attendants:
             body['attendants'] = attendants
         return self._post('/api/loyalty/rewardByOrder', body)
@@ -118,7 +128,7 @@ class GuperClient(models.AbstractModel):
                       payments=None, client=None, wait_settlement=False):
         """Fase 2 - commit. Confirma acumulo e resgate (amountToRedeem) juntos.
         Retorna TID, cashback.accumulatedOrder, person."""
-        body = {'id': order_id, 'amountToRedeem': int(amount_to_redeem or 0)}
+        body = {'id': self.order_id(order_id), 'amountToRedeem': int(amount_to_redeem or 0)}
         if wait_settlement:
             body['waitSettlement'] = True
         if client:
@@ -130,8 +140,10 @@ class GuperClient(models.AbstractModel):
     def transaction_by_order(self, *, interface, order_ref):
         """Busca as transacoes de um pedido pelo refId externo (nosso
         pos_reference). Retorna {order, transactions:[{TID, canceledAt, ...}]}."""
+        from urllib.parse import quote
+        ref = quote(self.order_id(order_ref), safe='')
         return self._get(
-            f"/api/loyalty/{interface}/transaction/byOrder/{order_ref}")
+            f"/api/loyalty/{interface}/transaction/byOrder/{ref}")
 
     def cancel_total(self, *, tid):
         """Cancelamento total: reverte acumulo e desfaz resgate. Idempotente:
