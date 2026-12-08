@@ -24,10 +24,10 @@
             <field name="key">guper.client_id_field</field>
             <field name="value">phone</field>
         </record>
-        <!-- Formato do ID do pedido: db (prefixo database.uuid) | none (sem prefixo) -->
+        <!-- Formato do ID do pedido: none (padrao) | db (prefixo database.uuid) -->
         <record id="guper_param_order_id_prefix" model="ir.config_parameter">
             <field name="key">guper.order_id_prefix</field>
-            <field name="value">db</field>
+            <field name="value">none</field>
         </record>
 
         <!-- Produto usado como linha de desconto negativa do resgate.

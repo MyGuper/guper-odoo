@@ -99,16 +99,17 @@ class GuperClient(models.AbstractModel):
     # -------------------------------------------------------------- endpoints
     def order_id(self, raw):
         """Id do pedido para o Guper.
-        Remove o prefixo textual do Odoo ('Order ') e aplica o formato
-        configurado em guper.order_id_prefix:
-          'db'   (padrao) -> '3709c8bc-00003-001-0001'  (staging/multi-build)
-          'none'          -> '00003-001-0001'            (producao)"""
+        Configuravel via guper.order_id_prefix (Settings POS > Guper API):
+          'none' (padrao) -> pos_reference limpo, ex.: '00003-001-0001'
+          'db'            -> '3709c8bc-00003-001-0001'  (staging/multi-build,
+                             evita 409 quando builds distintos reiniciam
+                             a sequencia do pos_reference na mesma org Guper)"""
         ticket = str(raw or '').removeprefix('Order ').strip()
-        mode = self._icp().get_param('guper.order_id_prefix', 'db')
-        if mode == 'none':
-            return ticket
-        dbid = (self._icp().get_param('database.uuid') or '')[:8]
-        return "%s-%s" % (dbid, ticket) if dbid else ticket
+        mode = self._icp().get_param('guper.order_id_prefix', 'none')
+        if mode == 'db':
+            dbid = (self._icp().get_param('database.uuid') or '')[:8]
+            return "%s-%s" % (dbid, ticket) if dbid else ticket
+        return ticket
 
     def reward_by_order(self, *, store_id, interface, items, client=None,
                         checkout_id=None, attendants=None):

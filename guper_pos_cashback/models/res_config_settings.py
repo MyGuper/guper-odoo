@@ -17,11 +17,10 @@ class ResConfigSettings(models.TransientModel):
     guper_apisecret = fields.Char(
         string="Guper API Secret", config_parameter='guper.apisecret')
     guper_order_id_prefix = fields.Selection(
-        [('db', 'Prefixo do banco (staging/multi-build)'),
-         ('none', 'Sem prefixo (producao)')],
+        [('none', 'Sem prefixo (producao)'),
+         ('db', 'Prefixo do banco (staging/multi-build)')],
         string="Formato do ID do pedido",
         config_parameter='guper.order_id_prefix',
-        help="'Prefixo do banco' gera IDs como 3709c8bc-00003-001-0001 "
-             "(evita colisao entre builds do Odoo.sh). "
-             "'Sem prefixo' gera 00003-001-0001 (use na producao, "
-             "onde o numero do ticket ja e unico).")
+        help="'Sem prefixo' gera 00003-001-0001 (padrao, use na producao). "
+             "'Prefixo do banco' gera 3709c8bc-00003-001-0001 "
+             "(staging/multi-build: evita 409 quando builds reiniciam a sequencia).")
