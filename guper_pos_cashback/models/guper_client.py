@@ -98,14 +98,13 @@ class GuperClient(models.AbstractModel):
 
     # -------------------------------------------------------------- endpoints
     def order_id(self, raw):
-        """Id do pedido para o Guper = prefixo do banco + pos_reference.
-        O prefixo database.uuid[:8] evita colisao entre builds/bancos: cada
-        build do Odoo.sh gera um banco novo com sequencia reiniciada, e o mesmo
-        pos_reference (ex.: 'Order 00001-001-0001') apareceria em builds distintos
-        da mesma org Guper causando 409. Estavel para o mesmo pedido -> estornos
-        continuam encontrando pelo mesmo id."""
+        """Id do pedido para o Guper = prefixo do banco + numero do ticket.
+        Remove o prefixo textual do Odoo ('Order ') e prefixa com
+        database.uuid[:8] para evitar colisao entre builds/bancos (cada build
+        reinicia a sequencia do pos_reference). Ex.: '3709c8bc-00003-001-0001'."""
         dbid = (self._icp().get_param('database.uuid') or '')[:8]
-        return "%s-%s" % (dbid, raw) if dbid else raw
+        ticket = str(raw or '').removeprefix('Order ').strip()
+        return "%s-%s" % (dbid, ticket) if dbid else ticket
 
     def reward_by_order(self, *, store_id, interface, items, client=None,
                         checkout_id=None, attendants=None):
