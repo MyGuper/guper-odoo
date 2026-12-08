@@ -32,16 +32,18 @@ class GuperClient(models.AbstractModel):
         return self.env['ir.config_parameter'].sudo()
 
     def order_id(self, raw):
-        """Id do pedido para o Guper = prefixo do banco + pos_reference.
-        O miolo e o pos_reference (numero real do ticket, ex.: '261-2-000001'),
-        entao o registro no Guper corresponde ao ticket do POS. O prefixo
-        database.uuid[:8] evita colisao entre builds/bancos: cada build do
-        Odoo.sh gera um banco neutralizado com novo database.uuid e a sequencia
-        do pos_reference reinicia -> sem o prefixo, '261-2-000001' se repetiria
-        entre builds na mesma org Guper e daria 409. Estavel para o mesmo
-        pedido -> devolucoes continuam encontrando pelo mesmo id."""
-        dbid = (self._icp().get_param('database.uuid') or '')[:8]
-        return "%s-%s" % (dbid, raw) if dbid else raw
+        """Id do pedido para o Guper.
+        Configuravel via guper.order_id_prefix (Parametros do Sistema):
+          'none' (padrao) -> pos_reference limpo, ex.: '261-2-000001'
+          'db'            -> '3709c8bc-261-2-000001'  (staging/multi-build,
+                             evita 409 quando builds distintos reiniciam
+                             a sequencia do pos_reference na mesma org Guper)"""
+        ticket = str(raw or '').removeprefix('Order ').strip()
+        mode = self._icp().get_param('guper.order_id_prefix', 'none')
+        if mode == 'db':
+            dbid = (self._icp().get_param('database.uuid') or '')[:8]
+            return "%s-%s" % (dbid, ticket) if dbid else ticket
+        return ticket
 
     def enabled(self):
         """Trava de seguranca. Desligada por padrao: em Odoo.sh o staging copia
