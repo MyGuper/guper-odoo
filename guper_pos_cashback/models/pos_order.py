@@ -58,18 +58,11 @@ class PosOrder(models.Model):
 
     @api.model
     def create_from_ui(self, orders, draft=False):
-        """Hook Odoo 18: ponto de entrada real do POS para criacao de pedidos."""
-        _logger.warning("Guper [diag]: create_from_ui chamado com %d ordem(s)", len(orders))
-        result = super().create_from_ui(orders, draft=draft)
-        try:
-            ids = [r.get('id') if isinstance(r, dict) else r for r in (result or [])]
-            ids = [i for i in ids if i]
-            if ids:
-                self.browse(ids)._guper_confirm_realtime()
-                self.browse(ids)._guper_flag_pending()
-        except Exception as exc:
-            _logger.warning("Guper: erro pos create_from_ui: %s", exc)
-        return result
+        """Hook Odoo 18: ponto de entrada real do POS.
+        O create() interno ja dispara _guper_confirm_realtime; aqui apenas
+        logamos para diagnostico. NAO chama confirm de novo (evita 409)."""
+        _logger.warning("Guper [diag]: create_from_ui %d ordem(s)", len(orders))
+        return super().create_from_ui(orders, draft=draft)
 
     def _guper_confirm_realtime(self):
         """Confirma no Guper (acumulo e/ou resgate) ao criar o pedido no servidor,
