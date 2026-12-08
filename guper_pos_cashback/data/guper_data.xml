@@ -24,6 +24,11 @@
             <field name="key">guper.client_id_field</field>
             <field name="value">phone</field>
         </record>
+        <!-- Formato do ID do pedido: db (prefixo database.uuid) | none (sem prefixo) -->
+        <record id="guper_param_order_id_prefix" model="ir.config_parameter">
+            <field name="key">guper.order_id_prefix</field>
+            <field name="value">db</field>
+        </record>
 
         <!-- Produto usado como linha de desconto negativa do resgate.
              Ligue-o em cada pos.config (campo Guper Cashback). -->

@@ -19,6 +19,10 @@
                     <setting string="API Secret" help="Nunca exposto ao front do POS">
                         <field name="guper_apisecret" password="True"/>
                     </setting>
+                    <setting string="Formato do ID do pedido"
+                             help="'Prefixo do banco' evita colisoes em staging/dev. Use 'Sem prefixo' apenas na producao.">
+                        <field name="guper_order_id_prefix"/>
+                    </setting>
                 </block>
             </xpath>
         </field>
