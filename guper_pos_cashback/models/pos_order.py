@@ -70,10 +70,33 @@ class PosOrder(models.Model):
             if order._guper_is_refund():
                 continue
             uuid = getattr(order, 'uuid', False)
-            if not uuid:
-                continue
-            sess = Session.search([('order_uuid', '=', uuid)], limit=1)
+            _logger.info(
+                "Guper: _guper_confirm_realtime ordem=%s uuid=%s partner=%s",
+                order.pos_reference, uuid,
+                order.partner_id.name if order.partner_id else 'anonimo')
+            sess = Session.search([('order_uuid', '=', uuid)], limit=1) if uuid else None
+            if not sess and order.partner_id:
+                # Fallback Odoo 18: uuid pode nao bater com o frontend;
+                # busca sessao nao confirmada do mesmo parceiro (ultima hora).
+                cutoff = fields.Datetime.subtract(fields.Datetime.now(), hours=1)
+                sess = Session.search([
+                    ('partner_id', '=', order.partner_id.id),
+                    ('confirmed', '=', False),
+                    ('confirm_token', '!=', False),
+                    ('create_date', '>=', cutoff),
+                ], limit=1, order='create_date desc')
+                if sess:
+                    _logger.info(
+                        "Guper: sessao encontrada por parceiro fallback "
+                        "(order_uuid=%s)", sess.order_uuid)
             if not sess or sess.confirmed or not sess.confirm_token:
+                _logger.info(
+                    "Guper: sem sessao ativa para ordem=%s "
+                    "(sess=%s confirmed=%s token=%s)",
+                    order.pos_reference,
+                    bool(sess),
+                    sess.confirmed if sess else '-',
+                    bool(sess.confirm_token) if sess else '-')
                 continue
             amount = int(sess.amount_to_redeem or 0)
             if amount > 0 and not sess.pin_validated:
