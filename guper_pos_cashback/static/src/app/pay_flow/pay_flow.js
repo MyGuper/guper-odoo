@@ -14,6 +14,44 @@ patch(PosStore.prototype, {
         return super.pay(...arguments);
     },
 
+    // --- helpers de compatibilidad Odoo 18/19 ---
+
+    _guperGetOrder() {
+        // Odoo 19: getOrder(); Odoo 18: get_order() o selectedOrder
+        if (typeof this.getOrder === "function") return this.getOrder();
+        if (typeof this.get_order === "function") return this.get_order();
+        return this.selectedOrder || null;
+    },
+
+    _guperGetLines(order) {
+        // Odoo 19: getOrderlines(); Odoo 18: get_orderlines() o .orderlines
+        if (typeof order.getOrderlines === "function") return order.getOrderlines();
+        if (typeof order.get_orderlines === "function") return order.get_orderlines();
+        return Array.from(order.orderlines || []);
+    },
+
+    _guperGetPartner(order) {
+        // Odoo 19: getPartner(); Odoo 18: get_partner() o .partner
+        if (typeof order.getPartner === "function") return order.getPartner();
+        if (typeof order.get_partner === "function") return order.get_partner();
+        return order.partner || null;
+    },
+
+    _guperGetQty(l) {
+        // Odoo 19: getQuantity(); Odoo 18: get_quantity() o .qty
+        if (typeof l.getQuantity === "function") return l.getQuantity();
+        if (typeof l.get_quantity === "function") return l.get_quantity();
+        return l.qty != null ? l.qty : (l.quantity || 1);
+    },
+
+    _guperSetDiscount(l, pct) {
+        // Odoo 19: setDiscount(); Odoo 18: set_discount()
+        if (typeof l.setDiscount === "function") l.setDiscount(pct);
+        else if (typeof l.set_discount === "function") l.set_discount(pct);
+    },
+
+    // --- utilidades ---
+
     _guperFmt(cents) {
         try {
             return this.env.utils.formatCurrency((cents || 0) / 100);
@@ -47,15 +85,15 @@ patch(PosStore.prototype, {
         } catch (e) {}
         if (l.price_subtotal_incl != null) return l.price_subtotal_incl;
         if (typeof l.getPriceWithTax === "function") return l.getPriceWithTax();
-        return (l.price_unit || 0) * (l.getQuantity ? l.getQuantity() : (l.qty || 1));
+        const qty = this._guperGetQty(l);
+        return (l.price_unit || 0) * (qty || 1);
     },
 
     _guperItems(order) {
-        return order
-            .getOrderlines()
-            .filter((l) => l.getQuantity() > 0 && (l.price_unit || 0) >= 0)
+        return this._guperGetLines(order)
+            .filter((l) => this._guperGetQty(l) > 0 && (l.price_unit || 0) >= 0)
             .map((l) => {
-                const qty = l.getQuantity() || 1;
+                const qty = this._guperGetQty(l) || 1;
                 const lineWithTax = this._lineIncl(l);
                 return {
                     id: l.product_id?.default_code || String(l.product_id?.id),
@@ -68,13 +106,13 @@ patch(PosStore.prototype, {
     },
 
     async _guperPay() {
-        const order = this.getOrder();
+        const order = this._guperGetOrder();
         if (!order) return;
 
         const items = this._guperItems(order);
         if (!items.length) return;
 
-        const partner = order.getPartner();
+        const partner = this._guperGetPartner(order);
         const orderRef = order.uuid;
 
         // 1) rewardByOrder con la canasta ACTUAL (cliente o anonimo).
@@ -152,21 +190,21 @@ patch(PosStore.prototype, {
     },
 
     _guperResetDiscount(order) {
-        for (const l of order.getOrderlines()) {
+        for (const l of this._guperGetLines(order)) {
             if (l.guper_discount_pct) {
-                l.setDiscount(Math.max(0, (l.discount || 0) - l.guper_discount_pct));
+                this._guperSetDiscount(l, Math.max(0, (l.discount || 0) - l.guper_discount_pct));
                 l.guper_discount_pct = 0;
             }
         }
     },
 
     _guperApplyDiscount(order, quote, amount) {
-        const lines = order
-            .getOrderlines()
-            .filter((l) => l.getQuantity() > 0 && (l.price_unit || 0) >= 0);
+        const lines = this._guperGetLines(order).filter(
+            (l) => this._guperGetQty(l) > 0 && (l.price_unit || 0) >= 0
+        );
         const grossOf = (l) => this._lineIncl(l);
         const addDiscount = (l, pct) => {
-            l.setDiscount(Math.min(100, (l.discount || 0) + pct));
+            this._guperSetDiscount(l, Math.min(100, (l.discount || 0) + pct));
             l.guper_discount_pct = pct;
         };
         const rFull = quote.redeemable_full || amount;
