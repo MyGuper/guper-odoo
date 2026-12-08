@@ -56,6 +56,21 @@ class PosOrder(models.Model):
             orders._guper_flag_pending()
         return orders
 
+    @api.model
+    def create_from_ui(self, orders, draft=False):
+        """Hook Odoo 18: ponto de entrada real do POS para criacao de pedidos."""
+        _logger.warning("Guper [diag]: create_from_ui chamado com %d ordem(s)", len(orders))
+        result = super().create_from_ui(orders, draft=draft)
+        try:
+            ids = [r.get('id') if isinstance(r, dict) else r for r in (result or [])]
+            ids = [i for i in ids if i]
+            if ids:
+                self.browse(ids)._guper_confirm_realtime()
+                self.browse(ids)._guper_flag_pending()
+        except Exception as exc:
+            _logger.warning("Guper: erro pos create_from_ui: %s", exc)
+        return result
+
     def _guper_confirm_realtime(self):
         """Confirma no Guper (acumulo e/ou resgate) ao criar o pedido no servidor,
         usando pos_reference como order_id -> o registro no Guper coincide com o
@@ -70,15 +85,16 @@ class PosOrder(models.Model):
             if order._guper_is_refund():
                 continue
             uuid = getattr(order, 'uuid', False)
-            _logger.info(
-                "Guper: _guper_confirm_realtime ordem=%s uuid=%s partner=%s",
+            _logger.warning(
+                "Guper [diag]: confirm_realtime ordem=%s uuid=%s partner=%s",
                 order.pos_reference, uuid,
                 order.partner_id.name if order.partner_id else 'anonimo')
             sess = Session.search([('order_uuid', '=', uuid)], limit=1) if uuid else None
             if not sess and order.partner_id:
                 # Fallback Odoo 18: uuid pode nao bater com o frontend;
                 # busca sessao nao confirmada do mesmo parceiro (ultima hora).
-                cutoff = fields.Datetime.subtract(fields.Datetime.now(), hours=1)
+                from datetime import timedelta
+                cutoff = fields.Datetime.now() - timedelta(hours=1)
                 sess = Session.search([
                     ('partner_id', '=', order.partner_id.id),
                     ('confirmed', '=', False),
@@ -86,13 +102,13 @@ class PosOrder(models.Model):
                     ('create_date', '>=', cutoff),
                 ], limit=1, order='create_date desc')
                 if sess:
-                    _logger.info(
-                        "Guper: sessao encontrada por parceiro fallback "
-                        "(order_uuid=%s)", sess.order_uuid)
+                    _logger.warning(
+                        "Guper [diag]: sessao por parceiro fallback uuid=%s",
+                        sess.order_uuid)
             if not sess or sess.confirmed or not sess.confirm_token:
-                _logger.info(
-                    "Guper: sem sessao ativa para ordem=%s "
-                    "(sess=%s confirmed=%s token=%s)",
+                _logger.warning(
+                    "Guper [diag]: sem sessao ativa ordem=%s "
+                    "sess=%s confirmed=%s token=%s",
                     order.pos_reference,
                     bool(sess),
                     sess.confirmed if sess else '-',
