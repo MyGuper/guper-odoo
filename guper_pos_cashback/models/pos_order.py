@@ -132,10 +132,6 @@ class PosOrder(models.Model):
     def write(self, vals):
         res = super().write(vals)
         if 'state' in vals and not self.env.context.get('guper_skip'):
-            if vals['state'] in self._PAID_STATES:
-                # Em Odoo 18 o create() do ORM pode nao ser acionado pelo
-                # mecanismo de sync do POS; disparamos aqui como fallback.
-                self._guper_confirm_realtime()
             self._guper_flag_pending()
         return res
 
