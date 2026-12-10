@@ -31,52 +31,56 @@ class ResPartner(models.Model):
             except (ValueError, TypeError):
                 pass
 
+        # Identificador principal (usado para retornar None se ausente).
         if id_field == 'email':
-            key, value = 'email', (self.email or '').strip().lower()
+            primary_key = 'email'
+            primary_val = (self.email or '').strip().lower()
         elif id_field == 'document':
-            # TODO(guper): usar campo l10n da instancia (RFC/CPF) se aplicar.
-            key, value = 'document', self._guper_digits(self.vat)
-        else:  # phone (padrao) - getattr compat com versoes sem mobile.
-            key = 'cellphone'
+            primary_key = 'document'
+            primary_val = self._guper_digits(self.vat)
+        else:  # phone (padrao)
+            primary_key = 'cellphone'
             raw = getattr(self, 'mobile', False) or self.phone or ''
-            country_calling_code = None
-            try:
-                import phonenumbers
-                parsed = phonenumbers.parse(raw, self.country_id.code or None)
-                value = str(parsed.national_number)
-                country_calling_code = parsed.country_code
-            except Exception:
-                value = self._guper_digits(raw)
+            primary_val = self._guper_digits(raw)
 
-        if not value:
+        if not primary_val:
             return None
 
-        client = {key: value}
-        if key == 'cellphone' and country_calling_code:
-            client['countryCallingCode'] = country_calling_code
+        client = {}
 
-        # Campos complementares: telefone e email quando preenchidos e nao
-        # sao o identificador principal.
-        if key != 'cellphone':
-            raw_phone = getattr(self, 'mobile', False) or self.phone or ''
-            if raw_phone:
-                phone_cc = None
-                try:
-                    import phonenumbers
-                    parsed = phonenumbers.parse(raw_phone, self.country_id.code or None)
-                    phone_val = str(parsed.national_number)
-                    phone_cc = parsed.country_code
-                except Exception:
-                    phone_val = self._guper_digits(raw_phone)
-                if phone_val:
-                    client['cellphone'] = phone_val
-                    if phone_cc:
-                        client['countryCallingCode'] = phone_cc
+        # Telefone (sempre, se preenchido).
+        raw_phone = getattr(self, 'mobile', False) or self.phone or ''
+        if raw_phone:
+            phone_cc = None
+            try:
+                import phonenumbers
+                parsed = phonenumbers.parse(raw_phone, self.country_id.code or None)
+                phone_val = str(parsed.national_number)
+                phone_cc = parsed.country_code
+            except Exception:
+                phone_val = self._guper_digits(raw_phone)
+            if phone_val:
+                client['cellphone'] = phone_val
+                if phone_cc:
+                    client['countryCallingCode'] = phone_cc
 
-        if key != 'email':
-            email_val = (self.email or '').strip().lower()
-            if email_val:
-                client['email'] = email_val
+        # Email (sempre, se preenchido).
+        email_val = (self.email or '').strip().lower()
+        if email_val:
+            client['email'] = email_val
+
+        # Documento (sempre, se preenchido).
+        doc_val = self._guper_digits(self.vat)
+        if doc_val:
+            client['document'] = doc_val
+
+        # Garante que o identificador principal esta presente (pode ja estar).
+        if primary_key == 'cellphone' and 'cellphone' not in client:
+            client['cellphone'] = primary_val
+        elif primary_key == 'email' and 'email' not in client:
+            client['email'] = primary_val
+        elif primary_key == 'document' and 'document' not in client:
+            client['document'] = primary_val
 
         if self.ref:
             client['id'] = self.ref
