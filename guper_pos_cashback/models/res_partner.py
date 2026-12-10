@@ -19,15 +19,18 @@ class ResPartner(models.Model):
         id_field ('phone'|'email'|'document') define qual campo e enviado como
         identificador principal. Se None, le do parametro global
         'guper.client_id_field' (default 'phone'). Se ja houver
-        guper_person_id cacheado, retorna direto o personId.
+        guper_person_id cacheado, inclui personId no dict para o Guper
+        identificar o cliente e atualizar os campos caso tenham mudado.
         """
         self.ensure_one()
         if id_field is None:
             id_field = (self.env['ir.config_parameter'].sudo()
                         .get_param('guper.client_id_field', 'phone'))
+
+        cached_person_id = None
         if self.guper_person_id:
             try:
-                return int(self.guper_person_id)
+                cached_person_id = int(self.guper_person_id)
             except (ValueError, TypeError):
                 pass
 
@@ -86,6 +89,8 @@ class ResPartner(models.Model):
             client['id'] = self.ref
         if self.name:
             client['name'] = self.name
+        if cached_person_id:
+            client['personId'] = cached_person_id
         return client
 
     def _guper_cache_person(self, person_id):
