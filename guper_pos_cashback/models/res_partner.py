@@ -55,8 +55,8 @@ class ResPartner(models.Model):
         if key == 'cellphone' and country_calling_code:
             client['countryCallingCode'] = country_calling_code
 
-        # Sempre inclui o telefone como campo complementar quando disponivel
-        # e o identificador principal nao e o proprio telefone.
+        # Campos complementares: telefone e email quando preenchidos e nao
+        # sao o identificador principal.
         if key != 'cellphone':
             raw_phone = getattr(self, 'mobile', False) or self.phone or ''
             if raw_phone:
@@ -72,6 +72,11 @@ class ResPartner(models.Model):
                     client['cellphone'] = phone_val
                     if phone_cc:
                         client['countryCallingCode'] = phone_cc
+
+        if key != 'email':
+            email_val = (self.email or '').strip().lower()
+            if email_val:
+                client['email'] = email_val
 
         if self.ref:
             client['id'] = self.ref
