@@ -31,10 +31,13 @@ patch(PosStore.prototype, {
     },
 
     _guperGetPartner(order) {
-        // Odoo 19: getPartner(); Odoo 18: get_partner() o .partner
+        // Odoo 19: getPartner(); Odoo 18: get_partner() / .partner / .partner_id
         if (typeof order.getPartner === "function") return order.getPartner();
         if (typeof order.get_partner === "function") return order.get_partner();
-        return order.partner || null;
+        if (order.partner && order.partner.id) return order.partner;
+        // Odoo 18 OWL: partner_id e a propriedade Many2one direta do pedido
+        if (order.partner_id && order.partner_id.id) return order.partner_id;
+        return null;
     },
 
     _guperGetQty(l) {
